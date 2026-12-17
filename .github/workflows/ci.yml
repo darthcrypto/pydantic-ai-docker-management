@@ -1,0 +1,30 @@
+name: Tests
+on:
+  push:
+    paths: ['src/**', 'tests/**', 'pyproject.toml']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install '.[test]' 'pydantic-ai-slim==2.81.0'
+      - run: ruff check src tests && ruff format --check src tests
+      - run: python -m pytest -q --ignore=tests/test_docker_live.py
+      - run: docker pull redis:7-alpine
+      - run: python -m pytest -v tests/test_docker_live.py
+        env:
+          PYDANTIC_AI_DOCKER_LIVE: '1'
